@@ -25,7 +25,8 @@ import {IFlash} from "./lib/IFlash.sol";
 // TODO: use custom errors to save gas
 // TODO: multi token
 // TODO: Lean / tama?
-// TODO: fin or fout?
+// TODO: fin or fout -> fin -> used when fin is swapped out
+//                      fout -> used when fout is swapped out
 
 // X[i] = token X in tick i
 // Y[i] = token Y in tick i
@@ -105,20 +106,6 @@ contract Pool {
     mapping(int24 => mapping(uint256 => mapping(address => uint128))) public
         ins;
 
-    // Flash
-    // TODO: need to update liquidity and fee growths?
-    // Total liquidity
-    uint256 public tot_liq;
-    // LP => liquidity
-    mapping(address => uint128) public liqs;
-    // TODO: split vars - fee growth and current collect fees
-    uint256 public fee0;
-    uint256 public fee1;
-    mapping(address => uint256) public last0;
-    mapping(address => uint256) public last1;
-    mapping(address => uint256) public claims0;
-    mapping(address => uint256) public claims1;
-
     modifier lock() {
         require(!locked, "locked");
         locked = true;
@@ -149,25 +136,19 @@ contract Pool {
         return abi.decode(res, (uint256));
     }
 
-    function sync(address usr) internal {
-        uint128 l = liqs[usr];
-
-        if (tot_liq > 0) {
-            uint256 f0 = (fee0 - last0[usr]) * l / tot_liq;
-            uint256 f1 = (fee1 - last1[usr]) * l / tot_liq;
-            claims0[usr] += f0;
-            claims1[usr] += f1;
-        }
-
-        last0[usr] = fee0;
-        last1[usr] = fee1;
-    }
-
+    // Pool A: flash USD
+    // Pool B: Swap USD -> ETH ($1000)
+    // Pool A: Swap ETH -> USD ($1100)
+    // TODO: lock needed to prevent flash -> add liquidity
+    //       lock blocks 2 pool arb
     function flash(uint128 a0, uint128 a1) external lock {
         require(a0 > 0 || a1 > 0, "a0 = a1 = 0");
 
-        uint128 f0 = a0 * FLASH_FEE / BASE;
-        uint128 f1 = a1 * FLASH_FEE / BASE;
+        Bin storage bin = bins[tick];
+
+        // Fee = 0 if liquidity = 0
+        uint128 f0 = bin.x > 0 || bin.y > 0 ? a0 * FLASH_FEE / BASE : 0;
+        uint128 f1 = bin.x > 0 || bin.y > 0 ? a1 * FLASH_FEE / BASE : 0;
 
         uint256 b0_before = bal(address(coin0));
         uint256 b1_before = bal(address(coin1));
@@ -187,31 +168,15 @@ contract Pool {
         require(b0_after >= b0_before + f0, "bal0 after");
         require(b1_after >= b1_before + f1, "bal1 after");
 
-        // TODO: check math and cast
-        fee0 += uint256(f0 * norm0) * RAY_256 / tot_liq;
-        fee1 += uint256(f1 * norm1) * RAY_256 / tot_liq;
-    }
+        uint256 d0 = b0_after - b0_before;
+        uint256 d1 = b1_after - b1_before;
 
-    function collect(uint256 min0, uint256 min1)
-        external
-        returns (uint128 f0, uint128 f1)
-    {
-        sync(msg.sender);
-
-        f0 = u128(claims0[msg.sender] / norm0);
-        f1 = u128(claims1[msg.sender] / norm1);
-
-        claims0[msg.sender] -= f0 * norm0;
-        claims1[msg.sender] -= f1 * norm1;
-
-        require(f0 >= min0, "fee 0 < min");
-        require(f1 >= min1, "fee 1 < min");
-
-        if (f0 > 0) {
-            coin0.safeTransfer(msg.sender, uint256(f0));
+        // TODO: clean up cast
+        if (d0 > 0) {
+            bin.x += u128(d0 * norm0);
         }
-        if (f1 > 0) {
-            coin1.safeTransfer(msg.sender, uint256(f1));
+        if (d1 > 0) {
+            bin.y += u128(d1 * norm0);
         }
     }
 
@@ -233,10 +198,6 @@ contract Pool {
 
         Bin storage bin = bins[t];
         uint128 l = Liq.calc(p, bin.x, bin.y);
-
-        sync(msg.sender);
-        tot_liq += dl;
-        liqs[msg.sender] += dl;
 
         if (prices[t] == 0) {
             prices[t] = p;
@@ -277,10 +238,6 @@ contract Pool {
         uint128 l = Liq.calc(p, bin.x, bin.y);
         uint128 dl = Liq.val(s, bin.s, l, OFF);
         (uint128 dx, uint128 dy) = Liq.calc_dx_dy_out(bin.x, bin.y, dl, l);
-
-        sync(msg.sender);
-        tot_liq -= dl;
-        liqs[msg.sender] -= dl;
 
         bin.x -= dx;
         bin.y -= dy;
