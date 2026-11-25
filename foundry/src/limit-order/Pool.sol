@@ -71,8 +71,6 @@ contract Pool {
     // TODO: immutable?
     int24 private constant TICK_SPACING = 1;
 
-    bool private transient locked;
-
     // Coin X
     IERC20 public immutable coin0;
     // Coin Y
@@ -105,6 +103,8 @@ contract Pool {
     // tick => slot => user => amount in [1e18]
     mapping(int24 => mapping(uint256 => mapping(address => uint128))) public
         ins;
+
+    bool private transient locked;
 
     modifier lock() {
         require(!locked, "locked");
@@ -154,10 +154,10 @@ contract Pool {
         uint256 b1_before = bal(address(coin1));
 
         if (a0 > 0) {
-            coin0.safeTransfer(msg.sender, a0);
+            coin0.safeTransfer(msg.sender, uint256(a0));
         }
         if (a1 > 0) {
-            coin1.safeTransfer(msg.sender, a1);
+            coin1.safeTransfer(msg.sender, uint256(a1));
         }
 
         IFlash(msg.sender).flash(a0, a1, f0, f1);
