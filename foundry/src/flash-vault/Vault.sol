@@ -3,17 +3,32 @@ pragma solidity 0.8.33;
 
 import {IERC20} from "../lib/IERC20.sol";
 import {SafeTransfer} from "../lib/SafeTransfer.sol";
-import {IFlash} from "./IFlash.sol";
+
+error Uint64Overflow(uint256 x);
 
 function u64(uint256 x) pure returns (uint64 z) {
-    require(x <= type(uint64).max, "x > max uint64");
+    require(x <= type(uint64).max, Uint64Overflow(x));
     z = uint64(x);
 }
 
-// TODO: events
-// TODO: errors
+interface IFlash {
+    function flash(uint256 amt, uint256 fee) external;
+}
+
 contract Vault {
     using SafeTransfer for IERC20;
+
+    error Locked();
+    error BalanceQueryFailed();
+    error ZeroAmount();
+    error MinShares(uint256 shares, uint256 min);
+    error MinAmt(uint256 amt, uint256 min);
+    error InsufficientFlashRepayment(uint256 bal_after, uint256 required);
+
+    event Deposit(address indexed user, uint256 amt, uint256 shares);
+    event Withdraw(address indexed user, uint256 shares, uint256 amt);
+    event Flash(address indexed user, uint256 amt, uint256 fee);
+    event Sync(uint256 gain, uint256 loss);
 
     // Yield lock
     struct Jar {
@@ -41,7 +56,7 @@ contract Vault {
     bool private transient locked;
 
     modifier guard() {
-        require(!locked, "locked");
+        require(!locked, Locked());
         locked = true;
         _;
         locked = false;
@@ -54,7 +69,7 @@ contract Vault {
     function bal() private view returns (uint256) {
         (bool ok, bytes memory res) = address(token)
             .staticcall(abi.encodeCall(IERC20.balanceOf, address(this)));
-        require(ok && res.length >= 32, "balance query failed");
+        require(ok && res.length >= 32, BalanceQueryFailed());
         return abi.decode(res, (uint256));
     }
 
@@ -82,41 +97,52 @@ contract Vault {
             uint256 gain = b - (pot + jar.amt);
             jar.amt += gain;
             jar.expires_at = u64(block.timestamp + YIELD_LOCK_DURATION);
+            emit Sync(gain, 0);
         } else if (b < pot + jar.amt) {
             uint256 loss = pot + jar.amt - b;
             if (loss <= jar.amt) {
                 jar.amt -= loss;
             } else {
-                // pot -= loss - jar.amt
-                // b + loss = pot + jar.amt
                 pot = b;
                 jar.amt = 0;
             }
+            emit Sync(0, loss);
         }
         jar.updated_at = u64(block.timestamp);
     }
 
-    function deposit(uint256 amt) external guard returns (uint256 s) {
+    function deposit(uint256 amt, uint256 min)
+        external
+        guard
+        returns (uint256 s)
+    {
         sync();
-        // TODO: use bal + full profit?
         s = amt * (pie + 10 ** OFFSET) / (pot + jar.amt + 1);
+        require(s >= min, MinShares(s, min));
         pie += s;
         shares[msg.sender] += s;
         pot += amt;
         token.safeTransferFrom(msg.sender, address(this), amt);
+        emit Deposit(msg.sender, amt, s);
     }
 
-    function withdraw(uint256 s) external guard returns (uint256 amt) {
+    function withdraw(uint256 s, uint256 min)
+        external
+        guard
+        returns (uint256 amt)
+    {
         sync();
         amt = s * (pot + 1) / (pie + 10 ** OFFSET);
+        require(amt >= min, MinAmt(amt, min));
         pie -= s;
         shares[msg.sender] -= s;
         pot -= amt;
         token.safeTransfer(msg.sender, amt);
+        emit Withdraw(msg.sender, s, amt);
     }
 
     function flash(uint256 amt) external guard {
-        require(amt > 0, "amt = 0");
+        require(amt > 0, ZeroAmount());
 
         sync();
 
@@ -127,9 +153,14 @@ contract Vault {
         IFlash(msg.sender).flash(amt, fee);
 
         uint256 bal_after = bal();
-        require(bal_after >= bal_before + fee, "bal after");
+        require(
+            bal_after >= bal_before + fee,
+            InsufficientFlashRepayment(bal_after, bal_before + fee)
+        );
 
         jar.amt += bal_after - bal_before;
         jar.expires_at = u64(block.timestamp + YIELD_LOCK_DURATION);
+
+        emit Flash(msg.sender, amt, fee);
     }
 }
