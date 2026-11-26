@@ -27,6 +27,7 @@
 - [Lending interest rate PID controller](./python/pid.ipynb)
 - [Vault and rebase math equivalence](./excalidraw/vault-rebase.png)
   - [Code](./foundry/test/VaultAndRebase.t.sol)
+- [Staking snapshot](./foundry/src/gov/Stake.sol)
 
 # EVM
 
