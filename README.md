@@ -1,5 +1,8 @@
 # notes
 
+# Tools
+- [EVM event parser](./tools/event-parser)
+
 # Math
 
 - [`mulDiv`](./foundry/src/MulDiv.sol)
