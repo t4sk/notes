@@ -32,6 +32,7 @@
 # EVM
 
 - [False array length](./foundry/test/FalseArrLen.t.sol)
+- [EIP 7702](./foundry/test/eip7702.t.sol)
 
 # Algo
 
