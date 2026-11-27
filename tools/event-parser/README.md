@@ -42,6 +42,8 @@ cat .env.json | npx ts-node src/get.ts
 
 ### 2. Decode logs with ABIs
 
+Get ABI files of the contract and the execute this script to decode them.
+
 ```shell
 npx ts-node src/parse.ts <path to raw logs> <path to output> <path to contract or proxy abi> [path to impl abi if proxy]
 ```
