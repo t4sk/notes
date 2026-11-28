@@ -18,17 +18,17 @@ interface IFlash {
 contract Vault {
     using SafeTransfer for IERC20;
 
+    event Deposit(address indexed user, uint256 amt, uint256 shares);
+    event Withdraw(address indexed user, uint256 shares, uint256 amt);
+    event Flash(address indexed user, uint256 amt, uint256 fee);
+    event Sync(uint256 gain, uint256 loss);
+
     error Locked();
     error BalanceQueryFailed();
     error ZeroAmount();
     error MinShares(uint256 shares, uint256 min);
     error MinAmt(uint256 amt, uint256 min);
     error InsufficientFlashRepayment(uint256 bal_after, uint256 required);
-
-    event Deposit(address indexed user, uint256 amt, uint256 shares);
-    event Withdraw(address indexed user, uint256 shares, uint256 amt);
-    event Flash(address indexed user, uint256 amt, uint256 fee);
-    event Sync(uint256 gain, uint256 loss);
 
     // Yield lock
     struct Jar {
@@ -55,7 +55,7 @@ contract Vault {
 
     bool private transient locked;
 
-    modifier guard() {
+    modifier lock() {
         require(!locked, Locked());
         locked = true;
         _;
@@ -103,8 +103,8 @@ contract Vault {
             if (loss <= jar.amt) {
                 jar.amt -= loss;
             } else {
-                pot = b;
                 jar.amt = 0;
+                pot = b;
             }
             emit Sync(0, loss);
         }
@@ -113,10 +113,11 @@ contract Vault {
 
     function deposit(uint256 amt, uint256 min)
         external
-        guard
+        lock
         returns (uint256 s)
     {
         sync();
+        // Minted with full pool value (pot + jar.amt)
         s = amt * (pie + 10 ** OFFSET) / (pot + jar.amt + 1);
         require(s >= min, MinShares(s, min));
         pie += s;
@@ -128,10 +129,11 @@ contract Vault {
 
     function withdraw(uint256 s, uint256 min)
         external
-        guard
+        lock
         returns (uint256 amt)
     {
         sync();
+        // Minted with current pool value (pot)
         amt = s * (pot + 1) / (pie + 10 ** OFFSET);
         require(amt >= min, MinAmt(amt, min));
         pie -= s;
@@ -141,7 +143,7 @@ contract Vault {
         emit Withdraw(msg.sender, s, amt);
     }
 
-    function flash(uint256 amt) external guard {
+    function flash(uint256 amt) external lock {
         require(amt > 0, ZeroAmount());
 
         sync();

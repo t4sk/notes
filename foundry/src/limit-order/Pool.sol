@@ -114,7 +114,7 @@ contract Pool {
     }
 
     constructor(address c0, address c1, int24 t) {
-        require(coin0 != coin1, "coin 0 = coin 1");
+        require(c0 < c1, "coin 0 >= coin 1");
         coin0 = IERC20(c0);
         coin1 = IERC20(c1);
 
@@ -134,50 +134,6 @@ contract Pool {
             .staticcall(abi.encodeCall(IERC20.balanceOf, address(this)));
         require(ok && res.length >= 32, "balance query failed");
         return abi.decode(res, (uint256));
-    }
-
-    // Pool A: flash USD
-    // Pool B: Swap USD -> ETH ($1000)
-    // Pool A: Swap ETH -> USD ($1100)
-    // TODO: lock needed to prevent flash -> add liquidity
-    //       lock blocks 2 pool arb
-    function flash(uint128 a0, uint128 a1) external lock {
-        require(a0 > 0 || a1 > 0, "a0 = a1 = 0");
-
-        Bin storage bin = bins[tick];
-
-        // Fee = 0 if liquidity = 0
-        uint128 f0 = bin.x > 0 || bin.y > 0 ? a0 * FLASH_FEE / BASE : 0;
-        uint128 f1 = bin.x > 0 || bin.y > 0 ? a1 * FLASH_FEE / BASE : 0;
-
-        uint256 b0_before = bal(address(coin0));
-        uint256 b1_before = bal(address(coin1));
-
-        if (a0 > 0) {
-            coin0.safeTransfer(msg.sender, uint256(a0));
-        }
-        if (a1 > 0) {
-            coin1.safeTransfer(msg.sender, uint256(a1));
-        }
-
-        IFlash(msg.sender).flash(a0, a1, f0, f1);
-
-        uint256 b0_after = bal(address(coin0));
-        uint256 b1_after = bal(address(coin1));
-
-        require(b0_after >= b0_before + f0, "bal0 after");
-        require(b1_after >= b1_before + f1, "bal1 after");
-
-        uint256 d0 = b0_after - b0_before;
-        uint256 d1 = b1_after - b1_before;
-
-        // TODO: clean up cast
-        if (d0 > 0) {
-            bin.x += u128(d0 * norm0);
-        }
-        if (d1 > 0) {
-            bin.y += u128(d1 * norm0);
-        }
     }
 
     function inc(int24 t, uint128 a0, uint128 a1, uint256 min)
@@ -494,6 +450,53 @@ contract Pool {
         }
 
         return (s.rem, s.out);
+    }
+
+    // Pool A: Flash USD
+    // Pool B: Swap USD -> ETH ($1000)
+    // Pool C: Swap ETH -> USD ($1100)
+    // Pool A: Replay flash USD
+    function flash(uint128 a0, uint128 a1) external lock {
+        require(a0 > 0 || a1 > 0, "a0 = a1 = 0");
+
+        Bin storage bin = bins[tick];
+
+        // Fee = 0 if liquidity = 0
+        uint128 f0;
+        uint128 f1;
+        if (bin.x > 0 || bin.y > 0) {
+            f0 = a0 * FLASH_FEE / BASE;
+            f1 = a1 * FLASH_FEE / BASE;
+        }
+
+        uint256 b0_before = bal(address(coin0));
+        uint256 b1_before = bal(address(coin1));
+
+        if (a0 > 0) {
+            coin0.safeTransfer(msg.sender, uint256(a0));
+        }
+        if (a1 > 0) {
+            coin1.safeTransfer(msg.sender, uint256(a1));
+        }
+
+        IFlash(msg.sender).flash(a0, a1, f0, f1);
+
+        uint256 b0_after = bal(address(coin0));
+        uint256 b1_after = bal(address(coin1));
+
+        require(b0_after >= b0_before + f0, "bal0 after");
+        require(b1_after >= b1_before + f1, "bal1 after");
+
+        uint256 d0 = b0_after - b0_before;
+        uint256 d1 = b1_after - b1_before;
+
+        // TODO: clean up cast
+        if (d0 > 0) {
+            bin.x += u128(d0 * norm0);
+        }
+        if (d1 > 0) {
+            bin.y += u128(d1 * norm0);
+        }
     }
 }
 
