@@ -15,7 +15,7 @@ interface IFlash {
     function flash(uint256 amt, uint256 fee) external;
 }
 
-contract Vault {
+contract FlashVault {
     using SafeTransfer for IERC20;
 
     event Deposit(address indexed user, uint256 amt, uint256 shares);
