@@ -31,6 +31,7 @@
 - [Vault and rebase math equivalence](./excalidraw/vault-rebase.png)
   - [Code](./foundry/test/VaultAndRebase.t.sol)
 - [Staking snapshot](./foundry/src/gov/Stake.sol)
+- [Flash loan vault](./foundry/src/flash-vault/FlashVault.sol)
 
 # EVM
 
