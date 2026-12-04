@@ -6,9 +6,9 @@ import {SafeTransfer} from "../lib/SafeTransfer.sol";
 
 error Uint64Overflow(uint256 x);
 
-function u64(uint256 x) pure returns (uint64 z) {
-    require(x <= type(uint64).max, Uint64Overflow(x));
-    z = uint64(x);
+function u32(uint256 x) pure returns (uint32 z) {
+    require(x <= type(uint32).max, Uint64Overflow(x));
+    z = uint32(x);
 }
 
 interface IFlash {
@@ -33,8 +33,8 @@ contract FlashVault {
     // Yield lock
     struct Jar {
         uint256 amt;
-        uint64 updated_at;
-        uint64 expires_at;
+        uint32 updated_at;
+        uint32 expires_at;
     }
 
     uint256 private constant FEE = 0.001 * 1e5;
@@ -96,7 +96,7 @@ contract FlashVault {
         if (b > pot + jar.amt) {
             uint256 gain = b - (pot + jar.amt);
             jar.amt += gain;
-            jar.expires_at = u64(block.timestamp + YIELD_LOCK_DURATION);
+            jar.expires_at = u32(block.timestamp + YIELD_LOCK_DURATION);
             emit Sync(gain, 0);
         } else if (b < pot + jar.amt) {
             uint256 loss = pot + jar.amt - b;
@@ -108,7 +108,7 @@ contract FlashVault {
             }
             emit Sync(0, loss);
         }
-        jar.updated_at = u64(block.timestamp);
+        jar.updated_at = u32(block.timestamp);
     }
 
     function deposit(uint256 amt, uint256 min)
@@ -161,7 +161,7 @@ contract FlashVault {
         );
 
         jar.amt += bal_after - bal_before;
-        jar.expires_at = u64(block.timestamp + YIELD_LOCK_DURATION);
+        jar.expires_at = u32(block.timestamp + YIELD_LOCK_DURATION);
 
         emit Flash(msg.sender, amt, fee);
     }
