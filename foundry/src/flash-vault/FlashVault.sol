@@ -4,10 +4,10 @@ pragma solidity 0.8.33;
 import {IERC20} from "../lib/IERC20.sol";
 import {SafeTransfer} from "../lib/SafeTransfer.sol";
 
-error Uint64Overflow(uint256 x);
+error Uint32Overflow(uint256 x);
 
 function u32(uint256 x) pure returns (uint32 z) {
-    require(x <= type(uint32).max, Uint64Overflow(x));
+    require(x <= type(uint32).max, Uint32Overflow(x));
     z = uint32(x);
 }
 
