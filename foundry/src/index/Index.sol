@@ -4,11 +4,11 @@ pragma solidity 0.8.33;
 import {IERC20} from "../lib/IERC20.sol";
 import {SafeTransfer} from "../lib/SafeTransfer.sol";
 
-error Uint64Overflow(uint256 x);
+error Uint32Overflow(uint256 x);
 
-function u64(uint256 x) pure returns (uint64 z) {
-    require(x <= type(uint64).max, Uint64Overflow(x));
-    z = uint64(x);
+function u32(uint256 x) pure returns (uint32 z) {
+    require(x <= type(uint32).max, Uint32Overflow(x));
+    z = uint32(x);
 }
 
 contract Index {
@@ -18,6 +18,8 @@ contract Index {
 
     error Locked();
     error BalanceQueryFailed();
+    error NonZeroShares(uint256 shares);
+    error ZeroClaimed();
 
     uint256 private constant YIELD_LOCK_DURATION = 10 days;
 
@@ -36,11 +38,10 @@ contract Index {
     mapping(address => mapping(address => uint256)) public claimed;
 
     // Yield lock
-    // TODO: better way to handle yield unlock
     struct Jar {
         uint256 amt;
-        uint64 updated_at;
-        uint64 expires_at;
+        uint32 updated_at;
+        uint32 expires_at;
     }
 
     // coin => Jar
@@ -77,7 +78,10 @@ contract Index {
         (bool ok, bytes memory res) =
             coin.staticcall(abi.encodeCall(IERC20.balanceOf, address(this)));
         require(ok && res.length >= 32, BalanceQueryFailed());
-        return abi.decode(res, (uint256));
+
+        uint256 b = abi.decode(res, (uint256));
+
+        return coin == address(gem) ? b - pie : b;
     }
 
     function unlocked(address coin) public view returns (uint256) {
@@ -105,7 +109,7 @@ contract Index {
         if (b > pots[coin] + jar.amt) {
             uint256 gain = b - (pots[coin] + jar.amt);
             jar.amt += gain;
-            jar.expires_at = u64(block.timestamp + YIELD_LOCK_DURATION);
+            jar.expires_at = u32(block.timestamp + YIELD_LOCK_DURATION);
             emit Sync(gain, 0);
         } else if (b < pots[coin] + jar.amt) {
             uint256 loss = pots[coin] + jar.amt - b;
@@ -118,19 +122,22 @@ contract Index {
             emit Sync(0, loss);
         }
 
-        jar.updated_at = u64(block.timestamp);
+        jar.updated_at = u32(block.timestamp);
     }
 
     function claim(address coin) external lock returns (uint256 rem) {
         sync(coin);
 
-        // TODO: handle coin = gem
-        // TODO: handle loss?
+        if (pie == 0) {
+            return 0;
+        }
+
         uint256 tot = pots[coin] + out[coin];
         uint256 max = shares[msg.sender] * tot / pie;
         rem = max - claimed[coin][msg.sender];
 
         if (rem > 0) {
+            pots[coin] -= rem;
             out[coin] += rem;
             claimed[coin][msg.sender] += rem;
             IERC20(coin).safeTransfer(msg.sender, rem);
@@ -138,7 +145,8 @@ contract Index {
     }
 
     function clean(address coin) external {
-        require(shares[msg.sender] == 0, "shares > 0");
+        require(shares[msg.sender] == 0, NonZeroShares(shares[msg.sender]));
+        require(claimed[coin][msg.sender] > 0, ZeroClaimed());
         claimed[coin][msg.sender] = 0;
     }
 }
