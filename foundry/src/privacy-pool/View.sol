@@ -63,12 +63,12 @@ contract View {
         return Verifier.hash(params);
     }
 
-    function poseidon(bytes32 x, bytes32 y) private pure returns (bytes32) {
+    function poseidon(bytes32 x, bytes32 y) external pure returns (bytes32) {
         return PoseidonT3.poseidon([x, y]);
     }
 
     function poseidon(bytes32 x, bytes32 y, bytes32 z)
-        private
+        external
         pure
         returns (bytes32)
     {
