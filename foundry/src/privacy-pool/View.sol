@@ -59,6 +59,10 @@ contract View {
         );
     }
 
+    function hash(BoundParams calldata params) external pure returns (uint256) {
+        return Verifier.hash(params);
+    }
+
     function poseidon(bytes32 x, bytes32 y) private pure returns (bytes32) {
         return PoseidonT3.poseidon([x, y]);
     }

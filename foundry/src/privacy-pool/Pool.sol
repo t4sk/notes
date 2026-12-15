@@ -11,6 +11,7 @@ import {MerkleTree} from "./lib/MerkleTree.sol";
 import {PoseidonT4} from "./lib/Poseidon.sol";
 import "./lib/Types.sol";
 
+// TODO: circom
 // TODO: deploy to testnet
 contract Pool is Auth, MerkleTree {
     using SafeTransfer for IERC20;

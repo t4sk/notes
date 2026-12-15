@@ -6,6 +6,10 @@ import {Groth16} from "./Groth16.sol";
 import {BoundParams} from "./Types.sol";
 
 library Verifier {
+    function hash(BoundParams calldata params) public pure returns (uint256) {
+        return uint256(keccak256(abi.encode(params))) % BN254.R;
+    }
+
     // Checks ZK proof
     function check(
         Groth16.VerifyingKey memory vk,
@@ -31,7 +35,7 @@ library Verifier {
         // inputs[...] = [nullifiers, ..., commitments, ...]
         uint256[] memory inputs = new uint256[](2 + nlen + clen);
         inputs[0] = uint256(root);
-        inputs[1] = uint256(uint256(keccak256(abi.encode(params))) % BN254.R);
+        inputs[1] = hash(params);
 
         for (uint256 i = 0; i < nlen; i++) {
             inputs[2 + i] = uint256(nulls[i]);
