@@ -1,0 +1,17 @@
+node_modules
+package-lock.json
+*.r1cs
+*.sym
+*.wasm
+src/*_js
+build/
+.solidity-language-server/
+challenge_*
+response_*
+proof.json
+public.json
+verification_key.json
+verifier.sol
+*.ptau
+*.zkey
+

@@ -1,0 +1,16 @@
+{
+  "name": "notes",
+  "version": "1.0.0",
+  "license": "MIT",
+  "author": "",
+  "type": "commonjs",
+  "main": "index.js",
+  "scripts": {},
+  "dependencies": {
+    "circomlib": "^2.0.5",
+    "snarkjs": "^0.8.0"
+  },
+  "devDependencies": {
+    "npm-check-updates": "^23.1.1"
+  }
+}
