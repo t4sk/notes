@@ -23,7 +23,6 @@ contract Pool is Auth, MerkleTree {
         uint256 m,
         Groth16.VerifyingKey vk
     );
-    // TODO: add / remove data
     event Shield(
         // Tree number
         uint256 tree,
