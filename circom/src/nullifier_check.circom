@@ -3,7 +3,7 @@ pragma circom 2.2.3;
 include "../node_modules/circomlib/circuits/poseidon.circom";
 
 // Nullifier check
-template Null() {
+template NullifierCheck() {
     signal input nullifier;
     // Nullifier key
     signal input nk;

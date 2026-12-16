@@ -2,7 +2,7 @@ pragma circom 2.2.3;
 
 include "../node_modules/circomlib/circuits/eddsaposeidon.circom";
 include "./merkle.circom";
-include "./null.circom";
+include "./nullifier_check.circom";
 
 template Pool(n_inputs, n_outputs, merkle_tree_depth) {
     // 1. Compute EDDSA signed message hash
@@ -65,13 +65,13 @@ template Pool(n_inputs, n_outputs, merkle_tree_depth) {
     eddsa.M <== msg_hash.out;
 
     // 3. Verify nullifiers = poseidon(NK, leaf idx)
-    component null_hashes[n_inputs];
+    component nulls[n_inputs];
     for(var i = 0; i < n_inputs; i++) {
         // nullifier = poseidon(nk, leaf idx)
-        null_hashes[i] = Null();
-        null_hashes[i].nk <== nk;
-        null_hashes[i].idx <== leaf_idxs[i];
-        null_hashes[i].nullifier <== nullifiers[i];
+        nulls[i] = NullifierCheck();
+        nulls[i].nk <== nk;
+        nulls[i].idx <== leaf_idxs[i];
+        nulls[i].nullifier <== nullifiers[i];
     }
 
     // 4. Compute master public key MPK = poseidon(SPK, NK)
