@@ -17,6 +17,7 @@
 - [Schnorr](./excalidraw/math/schnorr.png)
 - [Schnorr multisig](./excalidraw/math/schnorr-multisig.png)
 - [ECDH](./md/ecdh.md)
+- [EDDSA](./md/EDDSA.md)
 - [EVM EC operations](./foundry/test/ECOps.t.sol)
 
 # DeFi
@@ -76,6 +77,7 @@
 - [Groth16 - part 6 - public inputs](./excalidraw/groth16/groth16-6.png)
 - [Groth16 - part 7 - zero knowledge](./excalidraw/groth16/groth16-7.png)
 - [Solidity](./foundry/src/privacy-pool/Pool.sol)
+- [Circom](./circom/src/pool.circom)
 
 # ZKStark
 
