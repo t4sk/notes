@@ -11,8 +11,6 @@ import {MerkleTree} from "./lib/MerkleTree.sol";
 import {PoseidonT4} from "./lib/Poseidon.sol";
 import "./lib/Types.sol";
 
-// TODO: circom
-// TODO: deploy to testnet
 contract Pool is Auth, MerkleTree {
     using SafeTransfer for IERC20;
 
@@ -108,7 +106,7 @@ contract Pool is Auth, MerkleTree {
 
             notes[i] = reqs[i].note;
             // amt = note.amt - fee
-            notes[i].amt = uint120(amt);
+            notes[i].amt = uint128(amt);
 
             ciphertexts[i] = reqs[i].ciphertext;
         }

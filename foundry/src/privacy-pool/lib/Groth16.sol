@@ -3,8 +3,6 @@ pragma solidity 0.8.33;
 
 import {BN254} from "./BN254.sol";
 
-// CHECK: test
-// CHECK: inputs (< P, < R, valid point)
 library Groth16 {
     // a = witness vector
     // [X] = sum(a[i] * ic[i])

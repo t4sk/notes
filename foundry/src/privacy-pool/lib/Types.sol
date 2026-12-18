@@ -3,19 +3,22 @@ pragma solidity 0.8.33;
 
 import {Groth16} from "./Groth16.sol";
 
-// TODO: markdown notes on keys
-
 // Commitment preimage
 struct Note {
     bytes32 npk;
     address coin;
-    // CHECK: why uint120?
-    uint120 amt;
+    // uint128 so that sum(many notes amt) < BN254.R
+    uint128 amt;
 }
 
 struct ShieldCiphertext {
+    // Shared key
+    // [S] = sender viewing pub key
+    // [R] = receiver viewing pub key
+    // b = blinding scalar = 1
+    // y = shared symmetric key = sha256(b * S * R * G)
+
     // Ciphertext //
-    // CHECK: receiver VPK needed?
     //      16      16     16        16         32 bytes
     // IV shared | tag | random | IV sender | receiver VPK
     //                                            [R]
@@ -26,7 +29,6 @@ struct ShieldCiphertext {
 }
 
 struct CommitmentCiphertext {
-    // TODO: why all this?
     // Ciphertext //
     // 16    16       32         16       16       32 bytes
     // IV | tag | encoded MPK | random | amount | token
@@ -74,8 +76,7 @@ struct UnshieldRequest {
     // Unshield destination
     address dst;
     address coin;
-    // CHECK: why uint120?
-    uint120 amt;
+    uint128 amt;
     BoundParams params;
 }
 

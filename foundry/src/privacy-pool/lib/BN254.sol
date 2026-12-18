@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 pragma solidity 0.8.33;
 
-// CHECK: test
-// CHECK: inputs (< P, < R, valid point)
 library BN254 {
     // BN254 curve prime
     // Prime over which the curve is defined: y² = x³ + 3 (mod P)
@@ -98,11 +96,6 @@ library BN254 {
 
     // [a] + [b]
     function add(G1 memory a, G1 memory b) internal view returns (G1 memory c) {
-        // CHECK: P + I = P
-        // Call fails if x or y >= P
-        // Call fails if point is not on the curve
-        // y^2 = (x^3 + 3) % P
-
         uint256[4] memory input;
         input[0] = a.x;
         input[1] = a.y;
@@ -128,8 +121,6 @@ library BN254 {
 
     // s * [a]
     function mul(G1 memory a, uint256 s) internal view returns (G1 memory b) {
-        // CHECK: Call fails if x or y >= P
-        // CHECK: Call fails if point is not on the curve
         uint256[3] memory input;
         input[0] = a.x;
         input[1] = a.y;
@@ -162,9 +153,6 @@ library BN254 {
         G1 memory d1,
         G2 memory d2
     ) internal view returns (bool) {
-        // CHECK: Call fails if x or y >= P
-        // CHECK: Call fails if point is not on the curve
-
         // 6 uint256 per (G1, G2) pair * 4 pairs = 24 uint256
         uint256[24] memory input = [
             // A

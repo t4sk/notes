@@ -10,7 +10,7 @@ template Pool(n_inputs, n_outputs, merkle_tree_depth) {
     // 3. Verify nullifiers = poseidon(NK, leaf idx)
     // 4. Compute master public key MPK = poseidon(SPK, NK)
     // 5. Verify Merkle proof
-    // 6. Verify output range (val out < u120)
+    // 6. Verify output range (val out < uint128)
     // 7. Verify output commitments (commitment hash = poseidon(NPK out, token, val out)
     // 8. Verify balance property (total in = total out)
 
@@ -115,8 +115,8 @@ template Pool(n_inputs, n_outputs, merkle_tree_depth) {
     component comms_out[n_outputs];
     var sum_out = 0;
     for(var i = 0; i < n_outputs; i++){
-        // 6. Verify output range (val out < u120)
-        n2b[i] = Num2Bits(120);
+        // 6. Verify output range (val out < uint128)
+        n2b[i] = Num2Bits(128);
         n2b[i].in <== val_outs[i];
 
         // 7. Verify output commitments (commitment hash = poseidon(NPK out, token, val out)
