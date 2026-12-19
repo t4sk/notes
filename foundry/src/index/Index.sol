@@ -74,9 +74,19 @@ contract Index {
         return abi.decode(res, (uint256));
     }
 
+    // stake
+    // - sync all coins
+    // - update stakes
+    // - sync all shares
+
+    // unstake
+    // - sync all coins
+    // - update stakes
+    // - sync all shares
+
     // TODO: coin = gem
     function sync(address coin, address usr) public {
-        // TODO: gain
+        // TODO: gain - linear lock
         uint256 gain;
         // TODO: pie = 0
         z[coin] += gain * W / pie[coin];
