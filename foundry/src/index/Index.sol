@@ -6,48 +6,30 @@ import {SafeTransfer} from "../lib/SafeTransfer.sol";
 
 error Uint32Overflow(uint256 x);
 
+uint256 constant W = 1e18;
+
 function u32(uint256 x) pure returns (uint32 z) {
     require(x <= type(uint32).max, Uint32Overflow(x));
     z = uint32(x);
 }
 
+// TODO: enumerable set library
+
+// TODO: multi delegate call
 contract Index {
     using SafeTransfer for IERC20;
 
-    event Sync(uint256 gain, uint256 loss);
-
     error Locked();
-    error BalanceQueryFailed();
-    error NonZeroShares(uint256 shares);
-    error ZeroClaimed();
-
-    uint256 private constant YIELD_LOCK_DURATION = 10 days;
+    error BalanceQueryFailed(address coin);
 
     // no fee on transfer
     // non-rebase
     IERC20 public immutable gem;
 
     // Total staked
-    uint256 public pie;
+    uint256 public tot;
     // User => amount staked
-    mapping(address => uint256) public shares;
-
-    // coin => total token claimed
-    mapping(address => uint256) public out;
-    // coin => user => total claimed
-    mapping(address => mapping(address => uint256)) public claimed;
-
-    // Yield lock
-    struct Jar {
-        uint256 amt;
-        uint32 updated_at;
-        uint32 expires_at;
-    }
-
-    // coin => Jar
-    mapping(address => Jar) public jars;
-    // coin => total amount of coin that can be withdrawn
-    mapping(address => uint256) public pots;
+    mapping(address => uint256) public bals;
 
     bool private transient locked;
 
@@ -63,90 +45,60 @@ contract Index {
     }
 
     function stake(uint256 amt) external lock {
-        pie += amt;
-        shares[msg.sender] += amt;
-        gem.safeTransferFrom(msg.sender, address(this), amt);
+        tot += amt;
+        bals[msg.sender] += amt;
     }
 
     function unstake(uint256 amt) external lock {
-        pie -= amt;
-        shares[msg.sender] -= amt;
-        gem.safeTransfer(msg.sender, amt);
+        // require - for all coin in set, z[coin] = zs[coin][usr]
+        tot -= amt;
+        bals[msg.sender] -= amt;
     }
+
+    // coin => total staked
+    mapping(address => uint256) public pie;
+    // coin => user => staked amount
+    mapping(address => mapping(address => uint256)) public shares;
+
+    // coin => accumulator
+    mapping(address => uint256) public z;
+    // coin => user => user accumulator
+    mapping(address => mapping(address => uint256)) public zs;
+    // coin => user => rewards
+    mapping(address => mapping(address => uint256)) public rewards;
 
     function bal(address coin) private view returns (uint256) {
         (bool ok, bytes memory res) =
             coin.staticcall(abi.encodeCall(IERC20.balanceOf, address(this)));
-        require(ok && res.length >= 32, BalanceQueryFailed());
-
-        uint256 b = abi.decode(res, (uint256));
-
-        return coin == address(gem) ? b - pie : b;
+        require(ok && res.length >= 32, BalanceQueryFailed(coin));
+        return abi.decode(res, (uint256));
     }
 
-    function unlocked(address coin) public view returns (uint256) {
-        Jar memory j = jars[coin];
-        if (j.amt == 0) {
-            return 0;
-        }
-        if (block.timestamp >= j.expires_at) {
-            return j.amt;
-        }
-        return j.amt * (block.timestamp - j.updated_at)
-            / (j.expires_at - j.updated_at);
+    // TODO: coin = gem
+    function sync(address coin, address usr) public {
+        // TODO: gain
+        uint256 gain;
+        // TODO: pie = 0
+        z[coin] += gain * W / pie[coin];
+
+        uint256 r = (z[coin] - zs[coin][usr]) * shares[coin][usr] / W;
+        rewards[coin][usr] += r;
+        zs[coin][usr] = z[coin];
+
+        pie[coin] -= shares[coin][usr];
+        shares[coin][usr] = bals[usr];
+        pie[coin] += shares[coin][usr];
     }
 
-    function sync(address coin) public {
-        uint256 free = unlocked(coin);
-
-        Jar storage jar = jars[coin];
-        if (free > 0) {
-            jar.amt -= free;
-            pots[coin] += free;
-        }
-
-        uint256 b = bal(coin);
-        if (b > pots[coin] + jar.amt) {
-            uint256 gain = b - (pots[coin] + jar.amt);
-            jar.amt += gain;
-            jar.expires_at = u32(block.timestamp + YIELD_LOCK_DURATION);
-            emit Sync(gain, 0);
-        } else if (b < pots[coin] + jar.amt) {
-            uint256 loss = pots[coin] + jar.amt - b;
-            if (loss <= jar.amt) {
-                jar.amt -= loss;
-            } else {
-                jar.amt = 0;
-                pots[coin] = b;
-            }
-            emit Sync(0, loss);
-        }
-
-        jar.updated_at = u32(block.timestamp);
+    function join(address coin) external {
+        sync(coin, msg.sender);
+        // add coin to set
     }
 
-    function claim(address coin) external lock returns (uint256 rem) {
-        sync(coin);
-
-        if (pie == 0) {
-            return 0;
-        }
-
-        uint256 tot = pots[coin] + out[coin];
-        uint256 max = shares[msg.sender] * tot / pie;
-        rem = max - claimed[coin][msg.sender];
-
-        if (rem > 0) {
-            pots[coin] -= rem;
-            out[coin] += rem;
-            claimed[coin][msg.sender] += rem;
-            IERC20(coin).safeTransfer(msg.sender, rem);
-        }
+    function exit(address coin) external {
+        sync(coin, msg.sender);
+        // remove coin from set
     }
 
-    function clean(address coin) external {
-        require(shares[msg.sender] == 0, NonZeroShares(shares[msg.sender]));
-        require(claimed[coin][msg.sender] > 0, ZeroClaimed());
-        claimed[coin][msg.sender] = 0;
-    }
+    function claim(address coin) external {}
 }
