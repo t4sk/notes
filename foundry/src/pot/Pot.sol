@@ -4,22 +4,13 @@ pragma solidity 0.8.33;
 import {IERC20} from "../lib/IERC20.sol";
 import {SafeTransfer} from "../lib/SafeTransfer.sol";
 import {AddressSet} from "./AddressSet.sol";
-
-error Uint32Overflow(uint256 x);
-
-// TODO: use 1e18 or 1e27
-uint256 constant W = 1e18;
-
-function u32(uint256 x) pure returns (uint32 z) {
-    require(x <= type(uint32).max, Uint32Overflow(x));
-    z = uint32(x);
-}
+import {u32, W} from "./Math.sol";
 
 // TODO: test
 // TODO: use uint128?
 // TODO: multi-delegatecall
-
 // TODO: assume no fee on transfer, no rebase
+// TODO: events
 
 contract Pot {
     using SafeTransfer for IERC20;
@@ -31,6 +22,7 @@ contract Pot {
     error NotJoined(address coin);
     error DelegateCallFailed(uint256 idx);
 
+    // TODO: check invariant token bal >= jar.bal >= jar.locked
     // Locked profit
     struct Jar {
         // Locked profit
@@ -81,11 +73,15 @@ contract Pot {
         gem = IERC20(g);
     }
 
-    // TODO: return errors and resps?
-    function multicall(bytes[] calldata data) external {
-        for (uint256 i; i < data.length; ++i) {
-            (bool ok,) = address(this).delegatecall(data[i]);
+    function multicall(bytes[] calldata reqs)
+        external
+        returns (bytes[] memory res)
+    {
+        res = new bytes[](reqs.length);
+        for (uint256 i; i < reqs.length; ++i) {
+            (bool ok, bytes memory r) = address(this).delegatecall(reqs[i]);
             require(ok, DelegateCallFailed(i));
+            res[i] = r;
         }
     }
 
@@ -117,7 +113,7 @@ contract Pot {
         }
 
         // Lock profit
-        // TODO: assert bal >= jar.bal?
+        assert(b >= jar.bal);
         if (b > jar.bal) {
             jar.locked += b - jar.bal;
             jar.bal = b;
@@ -129,14 +125,17 @@ contract Pot {
         if (usr != address(0)) {
             require(sets[usr].has(coin), NotJoined(coin));
 
-            uint256 s = shares[coin][usr];
-            uint256 r = (z[coin] - zs[coin][usr]) * s;
+            // Current shares
+            uint256 s0 = shares[coin][usr];
+            uint256 r = (z[coin] - zs[coin][usr]) * s0;
             rewards[coin][usr] += r;
             zs[coin][usr] = z[coin];
 
-            pie[coin] -= s;
-            shares[coin][usr] = stakes[usr];
-            pie[coin] += s;
+            // New shares
+            uint256 s1 = stakes[usr];
+            pie[coin] -= s0;
+            shares[coin][usr] = s1;
+            pie[coin] += s1;
         }
     }
 
@@ -145,6 +144,10 @@ contract Pot {
         uint256 len = set.length();
         for (uint256 i; i < len; ++i) {
             _sync(set.at(i), usr);
+        }
+        // Always sync gem
+        if (!set.has(address(gem))) {
+            _sync(address(gem), address(0));
         }
     }
 
@@ -157,18 +160,18 @@ contract Pot {
     }
 
     function stake(uint256 amt) external lock {
-        _sync(msg.sender);
         tot += amt;
         stakes[msg.sender] += amt;
         gem.safeTransferFrom(msg.sender, address(this), amt);
+        _sync(msg.sender);
     }
 
     function unstake(uint256 amt) external lock {
-        _sync(msg.sender);
+        // jars[gem].bal = bal - tot
         tot -= amt;
         stakes[msg.sender] -= amt;
-        // TODO: fix? transfer before sync, otherwise (balance - tot) looks like income
         gem.safeTransfer(msg.sender, amt);
+        _sync(msg.sender);
     }
 
     function coins(address usr) external view returns (address[] memory) {
@@ -182,15 +185,19 @@ contract Pot {
 
     function exit(address coin) external lock {
         require(sets[msg.sender].remove(coin), NotJoined(coin));
+        // Skip call to sync (prevent DoS by coin)
         // Forfiets unclaimed rewards if sync is not called before exit
         pie[coin] -= shares[coin][msg.sender];
         shares[coin][msg.sender] = 0;
     }
 
     function claim(address coin) external lock returns (uint256 amt) {
+        // Skip call to sync (prevent DoS by coin)
         amt = rewards[coin][msg.sender] / W;
-        jars[coin].bal -= amt;
-        rewards[coin][msg.sender] = 0;
-        IERC20(coin).safeTransfer(msg.sender, amt);
+        if (amt > 0) {
+            rewards[coin][msg.sender] = 0;
+            jars[coin].bal -= amt;
+            IERC20(coin).safeTransfer(msg.sender, amt);
+        }
     }
 }
