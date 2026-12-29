@@ -177,6 +177,10 @@ contract Pot {
         return sets[usr].values();
     }
 
+    function joined(address usr, address coin) external view returns (bool) {
+        return sets[usr].has(coin);
+    }
+
     function join(address coin) external lock {
         require(sets[msg.sender].add(coin), AlreadyJoined(coin));
         _sync(coin, msg.sender);
