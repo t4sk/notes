@@ -33,10 +33,10 @@ contract Pot {
         uint32 expires_at;
     }
 
-    uint256 public constant LOCK_DURATION = 7 days;
+    uint256 private constant LOCK_DURATION = 7 days;
 
-    // no fee on transfer
-    // non-rebase
+    // No fee on transfer
+    // Non-rebase
     IERC20 public immutable gem;
 
     // Total staked
@@ -163,6 +163,7 @@ contract Pot {
         tot += amt;
         stakes[msg.sender] += amt;
         gem.safeTransferFrom(msg.sender, address(this), amt);
+        // TODO: check order (sync before or after)?
         _sync(msg.sender);
     }
 
@@ -171,6 +172,7 @@ contract Pot {
         tot -= amt;
         stakes[msg.sender] -= amt;
         gem.safeTransfer(msg.sender, amt);
+        // TODO: check order (sync before or after)?
         _sync(msg.sender);
     }
 
@@ -195,8 +197,9 @@ contract Pot {
         // Skip call to sync (prevent DoS by coin)
         amt = rewards[coin][msg.sender] / W;
         if (amt > 0) {
-            rewards[coin][msg.sender] = 0;
+            rewards[coin][msg.sender] -= amt * W;
             jars[coin].bal -= amt;
+            // TODO: assert jar.bal >= jar.locked?
             IERC20(coin).safeTransfer(msg.sender, amt);
         }
     }
