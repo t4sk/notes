@@ -8,8 +8,6 @@ import {u32, W} from "./Math.sol";
 
 // TODO: test
 // TODO: use uint128?
-// TODO: multi-delegatecall
-// TODO: assume no fee on transfer, no rebase
 // TODO: events
 
 contract Pot {
@@ -127,12 +125,14 @@ contract Pot {
 
             // Current shares
             uint256 s0 = shares[coin][usr];
+            // Calculate rewards up to current shares
             uint256 r = (z[coin] - zs[coin][usr]) * s0;
             rewards[coin][usr] += r;
             zs[coin][usr] = z[coin];
 
             // New shares
             uint256 s1 = stakes[usr];
+            // Update new shares
             pie[coin] -= s0;
             shares[coin][usr] = s1;
             pie[coin] += s1;
@@ -163,16 +163,13 @@ contract Pot {
         tot += amt;
         stakes[msg.sender] += amt;
         gem.safeTransferFrom(msg.sender, address(this), amt);
-        // TODO: check order (sync before or after)?
         _sync(msg.sender);
     }
 
     function unstake(uint256 amt) external lock {
-        // jars[gem].bal = bal - tot
         tot -= amt;
         stakes[msg.sender] -= amt;
         gem.safeTransfer(msg.sender, amt);
-        // TODO: check order (sync before or after)?
         _sync(msg.sender);
     }
 
