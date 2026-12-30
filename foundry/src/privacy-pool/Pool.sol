@@ -162,7 +162,7 @@ contract Pool is Auth, MerkleTree {
             );
 
             bytes32[] memory commitments = new bytes32[](1);
-            commitments[1] = PoseidonT4.poseidon(
+            commitments[0] = PoseidonT4.poseidon(
                 [
                     bytes32(uint256(uint160(reqs[i].dst))),
                     bytes32(uint256(uint160(reqs[i].coin))),
