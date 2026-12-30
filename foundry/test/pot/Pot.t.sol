@@ -114,8 +114,6 @@ contract Handler is Test {
         dt = bound(dt, 0, 30 days);
         vm.warp(block.timestamp + dt);
     }
-
-    // TODO: track and check rewards
 }
 
 contract PotInvariantTest is Test {
@@ -130,9 +128,9 @@ contract PotInvariantTest is Test {
 
     function setUp() public {
         gem = new Token("Gem", "GEM", 18);
-        x = new Token("Token X", "X", 6);
-        y = new Token("Token Y", "Y", 12);
-        z = new Token("Token Z", "Z", 18);
+        x = new Token("X", "X", 6);
+        y = new Token("Y", "Y", 12);
+        z = new Token("Z", "Z", 18);
 
         pot = new Pot(address(gem));
 
@@ -161,11 +159,11 @@ contract PotInvariantTest is Test {
         );
     }
 
-    function check_jar(address coin, bool is_gem) internal view {
+    function check_jar(address coin) internal view {
         uint256 bal = IERC20(coin).balanceOf(address(pot));
         (uint256 locked, uint256 jar_bal,,) = pot.jars(coin);
 
-        if (is_gem) {
+        if (coin == address(gem)) {
             uint256 tot = pot.tot();
             assertGe(bal, tot, "gem bal < tot");
             bal -= tot;
@@ -176,10 +174,10 @@ contract PotInvariantTest is Test {
     }
 
     function invariant_token_bal_ge_jar_bal_ge_jar_locked() public view {
-        check_jar(address(gem), true);
-        check_jar(address(x), false);
-        check_jar(address(y), false);
-        check_jar(address(z), false);
+        check_jar(address(gem));
+        check_jar(address(x));
+        check_jar(address(y));
+        check_jar(address(z));
     }
 
     // Staked gem backing total stakes.
@@ -202,6 +200,7 @@ contract PotInvariantTest is Test {
             sum += pot.shares(coin, users[i]);
         }
         assertEq(pot.pie(coin), sum, "pie != sum(shares)");
+        assertLe(pot.pie(coin), pot.tot(), "pie > tot");
     }
 
     // For each coin, pie equals sum of user shares.

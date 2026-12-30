@@ -6,9 +6,10 @@ import {SafeTransfer} from "../lib/SafeTransfer.sol";
 import {AddressSet} from "./AddressSet.sol";
 import {u32, W} from "./Math.sol";
 
-// TODO: use uint128?
-
 // Stake gem to earn rewards on any token sent to this contract
+// ERC20
+// - No fee on transfer
+// - No rebase
 contract Pot {
     using SafeTransfer for IERC20;
     using AddressSet for AddressSet.Set;
@@ -48,8 +49,6 @@ contract Pot {
 
     uint256 private constant LOCK_DURATION = 7 days;
 
-    // No fee on transfer
-    // Non-rebase
     IERC20 public immutable gem;
 
     // Total staked
