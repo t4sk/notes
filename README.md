@@ -33,6 +33,7 @@
   - [Code](./foundry/test/VaultAndRebase.t.sol)
 - [Staking snapshot](./foundry/src/gov/Stake.sol)
 - [Flash loan vault](./foundry/src/flash-vault/FlashVault.sol)
+- [Stake to multiple rewards](./foundry/src/pot/Pot.sol)
 
 # EVM
 
